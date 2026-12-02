@@ -813,7 +813,9 @@ main:focus{outline:none}
   <section class="sec" id="valueSec">
     <div class="wrap">
       <div class="sec-head"><div class="ico-tile"><i class="ph ph-scales" aria-hidden="true"></i></div><h2 class="display h-lg">Value for money</h2>
-        <p class="sub">Is a site cheap or pricey for what it scores? Each score gets its own view: the line is the price you would expect for that score, and the gap is how far the actual price sits from it. Each site is compared within its own kind: the 4-room BTO flat, the 4-room resale flat, or the typical private home. The market check below sets every site against all sales in its area.</p></div>
+        <p class="sub">Is a site cheap or pricey for what it scores? The market check comes first: every home sale in five years shows what buyers pay for accessibility and liveability together, and each site&rsquo;s price is set against it. Below it, each score is compared with price on its own, among the study sites.</p></div>
+      <div class="card" id="valMarket"></div>
+      <h3 class="display h-sm" style="margin:32px 0 12px">Score by score, among the study sites</h3>
       <div class="modebar"><div class="seg" role="group" aria-label="Score" id="valSeg">
         <button type="button" data-v="acc" aria-pressed="true"><i class="ph ph-train" aria-hidden="true"></i> Accessibility</button>
         <button type="button" data-v="live" aria-pressed="false"><i class="ph ph-house-line" aria-hidden="true"></i> Liveability</button></div></div>
@@ -823,7 +825,6 @@ main:focus{outline:none}
           <p class="lv-note" id="valNote"></p></div>
         <div class="card"><h3 class="display h-sm" id="valTH">Cheaper or pricier than expected</h3><table class="val-t" id="valTable"></table></div>
       </div>
-      <div class="card" style="margin-top:20px" id="valMarket"></div>
       <div class="card" style="margin-top:20px" id="valSites"></div>
       <div class="card" style="margin-top:20px" id="valHow"></div>
     </div>
@@ -1180,8 +1181,8 @@ function valSites(V){
       return '<article class="vs-card"><div class="vs-top"><a href="#location/'+l.id+'">'+esc(l.name)+'</a><span class="vpill '+(VERD[c.verdict]||"v-fair")+'">'+esc(c.verdict)+'</span></div>'+
         '<p class="vs-kind">'+GRP[o.group][0]+(o.group==="private"?'':', 4-room')+(o.estimate?', estimated price':'')+'. Accessibility '+o.acc.toFixed(1)+', liveability '+o.live.toFixed(1)+'</p>'+
         '<dl class="vs-stats"><div><dt>Total price</dt><dd>'+money(o.price)+'</dd></div>'+
-        '<div><dt>Gap, accessibility</dt><dd>'+gapTxt(o.acc_resid)+'</dd></div><div><dt>Gap, liveability</dt><dd>'+gapTxt(o.live_resid)+'</dd></div>'+
         (S.hedonic&&S.hedonic.sites[l.id]?(function(h){return '<div><dt>Market model price</dt><dd>'+money(h.model_price)+'</dd></div><div><dt>Against the model'+(h.recovery_pct?', after clawback':'')+'</dt><dd>'+gapTxt(hmGap(h))+'</dd></div>';})(S.hedonic.sites[l.id]):'')+
+        '<div><dt>Gap, accessibility</dt><dd>'+gapTxt(o.acc_resid)+'</dd></div><div><dt>Gap, liveability</dt><dd>'+gapTxt(o.live_resid)+'</dd></div>'+
         (q&&q.market_value?'<div><dt>Market value nearby</dt><dd>'+money(q.market_value)+'</dd></div><div><dt>BTO below market</dt><dd>'+belowTxt(q)+'</dd></div>':'')+
         (q&&q.lease_left&&o.group!=="bto"?'<div><dt>Lease left</dt><dd>'+Math.round(q.lease_left)+' years</dd></div>':'')+
         '</dl><p class="vs-text">'+esc(c.text)+'</p></article>';}).join("")+'</div>';
@@ -1238,9 +1239,9 @@ function valLoc(l){
   var o=V.sites[l.id],c=C[l.id],q=S.valueEq&&S.valueEq.sites[l.id];
   return '<div class="card" style="margin-top:20px"><div class="vs-top"><h3 class="display h-sm">Value for money</h3><span class="vpill '+(VERD[c.verdict]||"v-fair")+'">'+esc(c.verdict)+'</span></div>'+
     '<p style="margin:10px 0 0;max-width:75ch">'+esc(c.text)+'</p>'+
-    '<dl class="vs-stats" style="margin-top:14px"><div><dt>Gap, accessibility</dt><dd>'+gapTxt(o.acc_resid)+'</dd></div><div><dt>Gap, liveability</dt><dd>'+gapTxt(o.live_resid)+'</dd></div>'+
-    (q&&q.market_value?'<div><dt>BTO below market</dt><dd>'+belowTxt(q)+'</dd></div>':'')+
-    (S.hedonic&&S.hedonic.sites[l.id]?(function(h){return '<div><dt>Market model price</dt><dd>'+money(h.model_price)+'</dd></div><div><dt>Against the model'+(h.recovery_pct?', after clawback':'')+'</dt><dd>'+gapTxt(hmGap(h))+'</dd></div>';})(S.hedonic.sites[l.id]):'')+'</dl>'+
+    '<dl class="vs-stats" style="margin-top:14px">'+(S.hedonic&&S.hedonic.sites[l.id]?(function(h){return '<div><dt>Market model price</dt><dd>'+money(h.model_price)+'</dd></div><div><dt>Against the model'+(h.recovery_pct?', after clawback':'')+'</dt><dd>'+gapTxt(hmGap(h))+'</dd></div>';})(S.hedonic.sites[l.id]):'')+
+    '<div><dt>Gap, accessibility</dt><dd>'+gapTxt(o.acc_resid)+'</dd></div><div><dt>Gap, liveability</dt><dd>'+gapTxt(o.live_resid)+'</dd></div>'+
+    (q&&q.market_value?'<div><dt>BTO below market</dt><dd>'+belowTxt(q)+'</dd></div>':'')+'</dl>'+
     '<p class="lv-note" style="margin-top:10px"><a href="#value">How this is worked out</a></p></div>';
 }
 function renderValue(){
