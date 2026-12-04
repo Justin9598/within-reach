@@ -527,6 +527,12 @@ table.afft{width:100%;border-collapse:collapse;background:var(--paper);font-size
 .aff-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .aff-pl{font-size:.8rem;font-weight:700;min-width:170px}
 .aff-pick .seg{flex-wrap:wrap}
+.aff-sl{display:flex;align-items:center;gap:12px;flex:1 1 260px;max-width:460px}
+.aff-sl input[type=range]{flex:1;min-width:140px;accent-color:var(--ink);height:28px;cursor:pointer}
+.aff-sl input[type=range]:disabled{opacity:.35;cursor:not-allowed}
+.aff-sl output{font:700 .95rem var(--f-mono);min-width:64px;text-align:right}
+.aff-sl .aff-ends{display:none}
+.aff-rng{font-size:.72rem;color:var(--muted)}
 .aff-hh{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:4px 0 14px}
 .aff-hh div{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.78rem;color:var(--muted)}
 .aff-hh b{display:block;font:700 1.02rem var(--f-mono);color:var(--ink);margin-bottom:2px}
@@ -1528,7 +1534,7 @@ function breakdown(l){
 }
 /* ---------- affordability (HDB resale and BTO only) ---------- */
 var affIdx=0;
-var affP1=7000, affP2=7000;
+var affP1=7000, affP2=7000, affP2Last=7000;   /* affP2 0 = buying alone; affP2Last remembers buyer 2 */
 function afPmt(loan,rate,yrs){var r=rate/12,n=yrs*12;return loan*r/(1-Math.pow(1+r,-n));}
 function afFactor(rate,yrs){return afPmt(1,rate,yrs);}
 function kfmt(n){return '$'+(n/1000)+'K';}
@@ -1557,12 +1563,19 @@ function affCalc(o,kind,p1,p2){
 var AST={ok:["y","ph-check-circle","Affordable"],stretch:["s","ph-warning-circle","Stretch"],no:["n","ph-x-circle","Out of reach"],na:["x","ph-minus-circle","Not eligible"]};
 function bestOf(f,kind,p1,p2){var ord=["ok","stretch","no","na"],best=null;
   f.options.forEach(function(o){var r=affCalc(o,kind,p1,p2);r.o=o;if(!best||ord.indexOf(r.status)<ord.indexOf(best.status)||(r.status===best.status&&(r.outPocket||0)<(best.outPocket||0)))best=r;});return best;}
+function salRange(){var sal=S.aff.profile.salaries;return [Math.min.apply(null,sal),Math.max.apply(null,sal)];}
 function affControls(px){px=px||"aff";
-  var P=S.aff.profile, sal=P.salaries;
-  function seg(id,lab,val,opts){return '<div class="aff-pick"><span class="aff-pl">'+lab+'</span><div class="seg" role="group" aria-label="'+lab+'" id="'+id+'">'+
-    opts.map(function(v){return '<button type="button" data-s="'+v+'" aria-pressed="'+(v===val)+'">'+(v?kfmt(v):'None')+'</button>';}).join("")+'</div></div>';}
-  return '<div class="aff-calc">'+seg(px+"P1","Buyer 1, monthly salary",affP1,sal)+seg(px+"P2","Buyer 2, monthly salary",affP2,[0].concat(sal))+'</div>';
+  var R=salRange(), alone=!affP2, v2=affP2||affP2Last;
+  function slider(n,lab,val,dis){return '<div class="aff-sl"><input type="range" class="aff-range" id="'+px+'R'+n+'" data-px="'+px+'" data-n="'+n+'" min="'+R[0]+'" max="'+R[1]+'" step="100" value="'+val+'" aria-label="'+lab+'" aria-valuetext="'+money(val)+' a month"'+(dis?' disabled':'')+'>'+
+    '<output id="'+px+'V'+n+'" for="'+px+'R'+n+'">'+(dis?'None':money(val))+'</output></div>';}
+  return '<div class="aff-calc">'+
+    '<div class="aff-pick"><span class="aff-pl">Buyer 1, monthly salary</span>'+slider(1,"Buyer 1, monthly salary",affP1,false)+'</div>'+
+    '<div class="aff-pick"><span class="aff-pl">Buyer 2, monthly salary</span><div class="seg" role="group" aria-label="Number of buyers" id="'+px+'Mode">'+
+      '<button type="button" data-m="2" aria-pressed="'+!alone+'">Two buyers</button><button type="button" data-m="1" aria-pressed="'+alone+'">Buying alone</button></div>'+
+      slider(2,"Buyer 2, monthly salary",v2,alone)+'</div>'+
+    '<span class="aff-rng">Each salary from '+money(R[0])+' to '+money(R[1])+' a month, in $100 steps.</span></div>';
 }
+function affLive(l){var a=l.aff,f=a.flats[affIdx];return affSummary(a.type,f)+affTable(f,a.type);}
 function affSummary(kind,f){
   var P=S.aff.profile, n=affP2?2:1, gross=affP1+affP2, oa=Math.round((Math.min(affP1,P.ow_ceiling)+(affP2?Math.min(affP2,P.ow_ceiling):0))*P.oa_rate);
   return '<div class="aff-hh"><div><b>'+money(gross)+'</b>Household income a month ('+money(gross*12)+' a year)</div>'+
@@ -1587,7 +1600,7 @@ function affTable(f,kind){
 }
 function affGrid(f,kind){
   var sal=S.aff.profile.salaries, cols=[0].concat(sal);
-  var h='<h4 style="margin:22px 0 4px">Every income combination</h4><p class="aff-note" style="margin:0 0 10px">Best option for each pair of salaries. Select a cell to see it in full above.</p>'+
+  var h='<h4 style="margin:22px 0 4px">Every income combination</h4><p class="aff-note" style="margin:0 0 10px">Best option for each pair of salaries, in $1,000 steps. Select a cell to move the sliders to it.</p>'+
     '<div class="agrid" role="table" aria-label="Affordability by buyer 1 and buyer 2 salary"><div class="ag-row ag-h" role="row"><span role="columnheader">Buyer 1 →<br>Buyer 2 ↓</span>'+sal.map(function(v){return '<span role="columnheader">'+kfmt(v)+'</span>';}).join("")+'</div>';
   cols.forEach(function(p2){
     h+='<div class="ag-row" role="row"><span role="rowheader">'+(p2?kfmt(p2):'None')+'</span>'+sal.map(function(p1){var b=bestOf(f,kind,p1,p2),st=AST[b.status],on=p1===affP1&&p2===affP2;
@@ -1634,7 +1647,7 @@ function affBlock(l){
      '</div>'+
      '<div class="aff-facts">'+facts.map(function(x){return '<div><b>'+x[0]+'</b>'+esc(x[1])+'</div>';}).join("")+'</div></div>';
   h+=clawBlock(l,a,f,pj);
-  h+='<h4 style="margin:20px 0 8px">Can you afford it?</h4>'+affControls()+affSummary(KIND,f)+affTable(f,KIND)+affGrid(f,KIND);
+  h+='<h4 style="margin:20px 0 8px">Can you afford it?</h4>'+affControls()+'<div id="affLive">'+affLive(l)+'</div>';
   var hdb=f.options[0], bank=f.options[1];
   function sched(o,t){return '<div><b>'+t+'</b><ol>'+o.schedule.map(function(x){return '<li>'+esc(x[0])+': <b style="font-family:var(--f-mono)">'+money(x[1])+'</b></li>';}).join("")+'<li>Loan of '+money(o.loan)+(a.type==="bto"?' from key collection':' at completion')+'</li></ol></div>';}
   h+='<div class="aff-sched">'+(PV?sched(hdb,'Payment steps with a bank loan'):sched(hdb,'Payment steps with an HDB loan')+sched(bank,'Payment steps with a bank loan'))+'</div>';
@@ -1645,10 +1658,18 @@ function affBlock(l){
      (a.type==="bto"&&pj.sources&&pj.sources.length?'<details class="acc" style="margin-top:12px;padding:12px 16px"><summary>Sources for '+esc(pj.project)+'</summary><ul style="margin:8px 0 0 18px;display:grid;gap:4px;font-size:.84rem">'+pj.sources.map(function(x){return '<li>'+esc(x.value)+': <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.url.replace(/^https?:\/\/(www\.)?/,"").split("/")[0])+'</a></li>';}).join("")+'</ul></details>':'')+'</div>';
   return h;
 }
+function setMode(m){if(m==="1"){if(affP2)affP2Last=affP2;affP2=0;}else affP2=affP2||affP2Last;}
+document.addEventListener("input",function(e){
+  var r=e.target.closest&&e.target.closest(".aff-range"); if(!r)return;
+  var v=+r.value, px=r.dataset.px; if(r.dataset.n==="1")affP1=v; else {affP2=v;affP2Last=v;}
+  r.setAttribute("aria-valuetext",money(v)+" a month"); var o=document.getElementById(px+"V"+r.dataset.n); if(o)o.textContent=money(v);
+  if(px==="cmp"){var b=document.getElementById("cmpBody"),sel=cmpSel.map(function(id){return byId[id];});if(b&&sel.length>=2)b.innerHTML=cmpTable(sel);}
+  else{var lv=document.getElementById("affLive"); if(lv&&byId[cur]&&byId[cur].aff)lv.innerHTML=affLive(byId[cur]);}
+});
 document.addEventListener("click",function(e){
-  var b=e.target.closest("#affP1 button,#affP2 button,#affType button,.ag-c"); if(!b)return;
-  if(b.closest("#affP1"))affP1=+b.dataset.s; if(b.closest("#affP2"))affP2=+b.dataset.s;
-  if(b.dataset.t!=null)affIdx=+b.dataset.t; if(b.dataset.p1){affP1=+b.dataset.p1;affP2=+b.dataset.p2;}
+  var b=e.target.closest("#affMode button,#affType button,.ag-c"); if(!b)return;
+  if(b.dataset.m)setMode(b.dataset.m);
+  if(b.dataset.t!=null)affIdx=+b.dataset.t; if(b.dataset.p1){affP1=+b.dataset.p1;affP2=+b.dataset.p2;if(affP2)affP2Last=affP2;}
   var y=window.scrollY;
   var box=document.getElementById("affBox"); if(!box)return;
   var tmp=document.createElement("div"); tmp.innerHTML=affBlock(byId[cur]); box.replaceWith(tmp.firstChild); window.scrollTo(0,y);
@@ -1766,12 +1787,12 @@ function renderCompare(ids){
   $("#cmpBody").innerHTML=sel.length<2?'<div class="cmp-empty"><i class="ph ph-arrows-left-right" aria-hidden="true"></i><p>Pick at least two locations above to compare them side by side.</p></div>'+(sel.length?cmpTable(sel):''):cmpTable(sel);
 }
 document.addEventListener("click",function(e){
-  var c=e.target.closest("#cmpPick [data-c],#cmpBody [data-x],#cmpP1 button,#cmpP2 button"); if(!c)return;
+  var c=e.target.closest("#cmpPick [data-c],#cmpBody [data-x],#cmpMode button"); if(!c)return;
   var y=window.scrollY;
   if(c.dataset.c){var id=c.dataset.c,i=cmpSel.indexOf(id);if(i>=0)cmpSel.splice(i,1);else if(cmpSel.length<CMP_MAX)cmpSel.push(id);else return;}
   if(c.dataset.x){cmpSel=cmpSel.filter(function(x){return x!==c.dataset.x;});}
-  if(c.closest("#cmpP1"))affP1=+c.dataset.s; if(c.closest("#cmpP2"))affP2=+c.dataset.s;
-  var key=c.dataset.c?'[data-c="'+c.dataset.c+'"]':(c.dataset.s!=null?'#'+c.parentNode.id+' [data-s="'+c.dataset.s+'"]':null);
+  if(c.dataset.m)setMode(c.dataset.m);
+  var key=c.dataset.c?'[data-c="'+c.dataset.c+'"]':(c.dataset.m?'#cmpMode [data-m="'+c.dataset.m+'"]':null);
   cmpHash(); renderCompare(); window.scrollTo(0,y);
   var f=key&&document.querySelector((c.dataset.c?'#cmpPick ':'')+key); if(f)f.focus({preventScroll:true});
 });
